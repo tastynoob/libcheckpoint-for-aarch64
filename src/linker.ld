@@ -14,6 +14,21 @@ SECTIONS
     *(.rodata*)
   }
 
+  .data : {
+    *(.data*)
+  }
+
+  . = ALIGN(16);
+  .bss (NOLOAD) : {
+    __bss_start = .;
+    *(.bss.stack)
+    *(.bss*)
+    *(COMMON)
+    __bss_end = .;
+  }
+
+  . = ALIGN(4096);
+
   . = PAYLOAD_POSITION;
   .payload : {
     __payload_start = .;
