@@ -82,6 +82,29 @@ a64_restore_fpsimd:
     isb
     ret
 
+.global a64_restore_elr_spsr
+a64_restore_elr_spsr:
+    mrs x3, CurrentEL
+    lsr x3, x3, #2
+    cmp x3, #1
+    b.lt 1f
+    ldp x1, x2, [x0, #0]
+    msr elr_el1, x1
+    msr spsr_el1, x2
+    cmp x3, #2
+    b.lt 1f
+    ldp x1, x2, [x0, #16]
+    msr elr_el2, x1
+    msr spsr_el2, x2
+    cmp x3, #3
+    b.lt 1f
+    ldp x1, x2, [x0, #32]
+    msr elr_el3, x1
+    msr spsr_el3, x2
+1:
+    isb
+    ret
+
 .global a64_restore_sysreg
 a64_restore_sysreg:
     mrs x2, CurrentEL

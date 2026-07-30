@@ -1,15 +1,23 @@
 # LibCheckpoint for AArch64
 
-This is a minimal AArch64 placeholder for the checkpoint boot layer.
+This is a minimal AArch64 checkpoint boot and restore layer.
 
 Current scope:
 
 - link a small boot wrapper at `LINK_ADDRESS`
 - embed a payload binary at `PAYLOAD_POSITION`
-- branch to the embedded payload entry
 - define a simple hand-written AArch64 checkpoint metadata header
+- boot the embedded payload when no checkpoint metadata is present
+- restore a single-core AArch64 checkpoint when metadata is present
 
-Checkpoint restore support is intentionally not implemented yet.
+The restorer currently restores PC, PSTATE, X0-X30, SP_EL0-SP_EL3,
+ELR_EL1-EL3, SPSR_EL1-EL3, the supported system-register records, and FPSIMD
+state. Restoring ELR/SPSR is required for checkpoints taken while a higher EL
+is handling an exception from a lower EL.
+
+This is a CPU performance checkpoint format, not a device snapshot. GIC, UART,
+and other device state are not restored. SVE, SME, MTE, and pointer
+authentication state are rejected when marked live in the checkpoint.
 
 Checkpoint format:
 

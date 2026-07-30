@@ -58,6 +58,9 @@ static int restore_arch_state(uint64_t cpt_base,
     const struct a64_cpt_sp_regs *sp_regs =
         (const struct a64_cpt_sp_regs *)(uintptr_t)(cpt_base +
                                                     layout->sp_reg_cpt_addr);
+    const struct a64_cpt_elr_spsr_regs *elr_spsr =
+        (const struct a64_cpt_elr_spsr_regs *)(uintptr_t)(
+            cpt_base + layout->elr_spsr_cpt_addr);
 
     if (is_unsupported_feature(feature_flags)) {
         a64_uart_puts("[a64-gcpt] unsupported live extension flags ");
@@ -69,6 +72,7 @@ static int restore_arch_state(uint64_t cpt_base,
     if (restore_sysregs(cpt_base, layout) != 0) {
         return -1;
     }
+    a64_restore_elr_spsr(elr_spsr);
 
     if ((feature_flags & A64_CPT_FLAG_HAS_FPSIMD) != 0) {
         const struct a64_cpt_fpsimd_regs *fpsimd =
