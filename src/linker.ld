@@ -33,7 +33,6 @@ SECTIONS
   .payload : {
     __payload_start = .;
     KEEP(*(.payload))
-    __payload_end = .;
   }
 
   __gcpt_end = .;

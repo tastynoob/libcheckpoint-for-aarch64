@@ -3,21 +3,25 @@
 .extern a64_restorer_entry
 .extern __gcpt_begin
 .extern __payload_start
-.extern __payload_end
 
 _start:
     ldr x0, 1f
     ldr x1, 2f
-    ldr x2, 3f
-    ldr x16, 4f
+    ldr x16, 3f
+    add x0, x0, #0x100, lsl #12
+    ldr x2, [x0]
+    ldr x3, 4f
+    cmp x2, x3
+    b.eq 5f
+    br x1
+
+5:
     mov sp, x16
     bl a64_restorer_entry
 
-    cbz x0, 5f
-    br x0
-5:
+6:
     wfe
-    b 5b
+    b 6b
 
 .align 3
 1:
@@ -25,9 +29,9 @@ _start:
 2:
     .quad __payload_start
 3:
-    .quad __payload_end
-4:
     .quad __restorer_stack_top
+4:
+    .quad 0x0050414e53343641
 
 .section .payload, "a"
 .balign 8

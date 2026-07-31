@@ -5,9 +5,11 @@ OBJCOPY := $(CROSS_COMPILE)objcopy
 CFLAGS ?=
 CFLAGS += -I$(SRC_DIR)/include
 CFLAGS += -ffreestanding -fno-builtin -fno-common -fno-pic -fno-pie
+CFLAGS += -mgeneral-regs-only
 CFLAGS += -Wall -Wextra -O2
 ASFLAGS ?=
 ASFLAGS += $(CFLAGS)
+ASFLAGS += -march=armv8.2-a+sve
 
 O ?= build
 BINARY ?= $(O)/gcpt.bin

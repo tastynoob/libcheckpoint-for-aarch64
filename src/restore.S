@@ -1,21 +1,5 @@
 .section .text.restore, "ax"
 
-.macro SYSREG_CASE name, encoding, min_el
-    mov w3, #\encoding
-    cmp w0, w3
-    b.ne 99f
-    cmp x2, #\min_el
-    b.lt 98f
-    msr \name, x1
-    isb
-    mov w0, #1
-    ret
-98:
-    mov w0, #0
-    ret
-99:
-.endm
-
 .global a64_disable_interrupts
 a64_disable_interrupts:
     msr daifset, #0xf
@@ -26,6 +10,44 @@ a64_disable_interrupts:
 a64_current_el:
     mrs x0, CurrentEL
     lsr x0, x0, #2
+    ret
+
+.global a64_cpu_has_sve
+a64_cpu_has_sve:
+    mrs x0, id_aa64pfr0_el1
+    ubfx x0, x0, #32, #4
+    cmp x0, #0
+    cset x0, ne
+    ret
+
+.global a64_cpu_has_pauth
+a64_cpu_has_pauth:
+    mrs x0, id_aa64isar1_el1
+    ubfx x1, x0, #4, #4
+    ubfx x2, x0, #8, #4
+    orr x1, x1, x2
+    ubfx x2, x0, #24, #4
+    orr x1, x1, x2
+    ubfx x2, x0, #28, #4
+    orr x1, x1, x2
+    cmp x1, #0
+    cset x0, ne
+    ret
+
+.global a64_cpu_has_mte
+a64_cpu_has_mte:
+    mrs x0, id_aa64pfr1_el1
+    ubfx x0, x0, #8, #4
+    cmp x0, #0
+    cset x0, ne
+    ret
+
+.global a64_cpu_has_sme
+a64_cpu_has_sme:
+    mrs x0, id_aa64pfr1_el1
+    ubfx x0, x0, #24, #4
+    cmp x0, #0
+    cset x0, ne
     ret
 
 .global a64_enable_fpsimd_access
@@ -57,6 +79,51 @@ a64_enable_fpsimd_access:
 3:
     ret
 
+.global a64_enable_sve_access
+a64_enable_sve_access:
+    mrs x0, CurrentEL
+    lsr x0, x0, #2
+    cmp x0, #1
+    b.ne 1f
+    mrs x1, cpacr_el1
+    orr x1, x1, #(3 << 16)
+    orr x1, x1, #(3 << 20)
+    msr cpacr_el1, x1
+    isb
+    ret
+1:
+    cmp x0, #2
+    b.ne 2f
+    mrs x1, cptr_el2
+    bic x1, x1, #(1 << 10)
+    orr x1, x1, #(3 << 16)
+    msr cptr_el2, x1
+    isb
+    ret
+2:
+    cmp x0, #3
+    b.ne 3f
+    mrs x1, cptr_el3
+    bic x1, x1, #(1 << 10)
+    orr x1, x1, #(1 << 8)
+    msr cptr_el3, x1
+    isb
+3:
+    ret
+
+.global a64_enable_pauth_access
+a64_enable_pauth_access:
+    mrs x0, CurrentEL
+    lsr x0, x0, #2
+    cmp x0, #3
+    b.ne 1f
+    mrs x1, scr_el3
+    orr x1, x1, #(3 << 16)
+    msr scr_el3, x1
+    isb
+1:
+    ret
+
 .global a64_restore_fpsimd
 a64_restore_fpsimd:
     ldp q0, q1, [x0, #(16 * 0)]
@@ -82,6 +149,188 @@ a64_restore_fpsimd:
     isb
     ret
 
+.global a64_set_sve_restore_vl
+a64_set_sve_restore_vl:
+    lsr x1, x0, #4
+    sub x1, x1, #1
+    mrs x2, CurrentEL
+    lsr x2, x2, #2
+    cmp x2, #1
+    b.ne 1f
+    msr zcr_el1, x1
+    b 4f
+1:
+    cmp x2, #2
+    b.ne 2f
+    msr zcr_el2, x1
+    b 4f
+2:
+    cmp x2, #3
+    b.ne 3f
+    msr zcr_el3, x1
+    b 4f
+3:
+    mov x0, #0
+    ret
+4:
+    isb
+    rdvl x0, #1
+    ret
+
+.global a64_current_sve_vl
+a64_current_sve_vl:
+    rdvl x0, #1
+    ret
+
+.global a64_restore_sve
+a64_restore_sve:
+    ptrue p0.b
+    ld1b {z0.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z1.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z2.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z3.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z4.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z5.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z6.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z7.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z8.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z9.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z10.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z11.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z12.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z13.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z14.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z15.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z16.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z17.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z18.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z19.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z20.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z21.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z22.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z23.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z24.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z25.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z26.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z27.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z28.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z29.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z30.b}, p0/z, [x0]
+    add x0, x0, x3
+    ld1b {z31.b}, p0/z, [x0]
+
+    ldr p15, [x2]
+    wrffr p15.b
+
+    ldr p0, [x1]
+    add x1, x1, x4
+    ldr p1, [x1]
+    add x1, x1, x4
+    ldr p2, [x1]
+    add x1, x1, x4
+    ldr p3, [x1]
+    add x1, x1, x4
+    ldr p4, [x1]
+    add x1, x1, x4
+    ldr p5, [x1]
+    add x1, x1, x4
+    ldr p6, [x1]
+    add x1, x1, x4
+    ldr p7, [x1]
+    add x1, x1, x4
+    ldr p8, [x1]
+    add x1, x1, x4
+    ldr p9, [x1]
+    add x1, x1, x4
+    ldr p10, [x1]
+    add x1, x1, x4
+    ldr p11, [x1]
+    add x1, x1, x4
+    ldr p12, [x1]
+    add x1, x1, x4
+    ldr p13, [x1]
+    add x1, x1, x4
+    ldr p14, [x1]
+    add x1, x1, x4
+    ldr p15, [x1]
+    isb
+    ret
+
+.global a64_restore_sve_zcr
+a64_restore_sve_zcr:
+    mrs x2, CurrentEL
+    lsr x2, x2, #2
+    cmp x2, #1
+    b.lt 1f
+    ldr x1, [x0, #8]
+    msr zcr_el1, x1
+    cmp x2, #2
+    b.lt 1f
+    ldr x1, [x0, #16]
+    msr zcr_el2, x1
+    cmp x2, #3
+    b.lt 1f
+    ldr x1, [x0, #24]
+    msr zcr_el3, x1
+1:
+    isb
+    ret
+
+.global a64_restore_pauth
+a64_restore_pauth:
+    ldr x1, [x0, #0]
+    msr S3_0_C2_C1_0, x1
+    ldr x1, [x0, #8]
+    msr S3_0_C2_C1_1, x1
+    ldr x1, [x0, #16]
+    msr S3_0_C2_C1_2, x1
+    ldr x1, [x0, #24]
+    msr S3_0_C2_C1_3, x1
+    ldr x1, [x0, #32]
+    msr S3_0_C2_C2_0, x1
+    ldr x1, [x0, #40]
+    msr S3_0_C2_C2_1, x1
+    ldr x1, [x0, #48]
+    msr S3_0_C2_C2_2, x1
+    ldr x1, [x0, #56]
+    msr S3_0_C2_C2_3, x1
+    ldr x1, [x0, #64]
+    msr S3_0_C2_C3_0, x1
+    ldr x1, [x0, #72]
+    msr S3_0_C2_C3_1, x1
+    isb
+    ret
+
 .global a64_restore_elr_spsr
 a64_restore_elr_spsr:
     mrs x3, CurrentEL
@@ -103,64 +352,6 @@ a64_restore_elr_spsr:
     msr spsr_el3, x2
 1:
     isb
-    ret
-
-.global a64_restore_sysreg
-a64_restore_sysreg:
-    mrs x2, CurrentEL
-    lsr x2, x2, #2
-
-    SYSREG_CASE sctlr_el1,      0xc080, 1
-    SYSREG_CASE tcr_el1,        0xc102, 1
-    SYSREG_CASE ttbr0_el1,      0xc100, 1
-    SYSREG_CASE ttbr1_el1,      0xc101, 1
-    SYSREG_CASE mair_el1,       0xc510, 1
-    SYSREG_CASE amair_el1,      0xc518, 1
-    SYSREG_CASE vbar_el1,       0xc600, 1
-    SYSREG_CASE contextidr_el1,  0xc681, 1
-    SYSREG_CASE tpidr_el0,      0xde82, 1
-    SYSREG_CASE tpidrro_el0,    0xde83, 1
-    SYSREG_CASE tpidr_el1,      0xc684, 1
-    SYSREG_CASE cpacr_el1,      0xc082, 1
-    SYSREG_CASE esr_el1,        0xc290, 1
-    SYSREG_CASE far_el1,        0xc300, 1
-    SYSREG_CASE afsr0_el1,      0xc288, 1
-    SYSREG_CASE afsr1_el1,      0xc289, 1
-    SYSREG_CASE cntkctl_el1,    0xc708, 1
-    SYSREG_CASE cntp_ctl_el0,   0xdec1, 1
-    SYSREG_CASE cntp_cval_el0,  0xdec2, 1
-    SYSREG_CASE cntv_ctl_el0,   0xded9, 1
-    SYSREG_CASE cntv_cval_el0,  0xdeda, 1
-
-    SYSREG_CASE sctlr_el2,      0xe080, 2
-    SYSREG_CASE tcr_el2,        0xe102, 2
-    SYSREG_CASE ttbr0_el2,      0xe100, 2
-    SYSREG_CASE mair_el2,       0xe510, 2
-    SYSREG_CASE amair_el2,      0xe518, 2
-    SYSREG_CASE vbar_el2,       0xe600, 2
-    SYSREG_CASE tpidr_el2,      0xe682, 2
-    SYSREG_CASE hcr_el2,        0xe088, 2
-    SYSREG_CASE cptr_el2,       0xe08a, 2
-    SYSREG_CASE cnthctl_el2,    0xe708, 2
-    SYSREG_CASE cntvoff_el2,    0xe703, 2
-    SYSREG_CASE vtcr_el2,       0xe10a, 2
-    SYSREG_CASE vttbr_el2,      0xe108, 2
-    SYSREG_CASE esr_el2,        0xe290, 2
-    SYSREG_CASE far_el2,        0xe300, 2
-    SYSREG_CASE afsr0_el2,      0xe288, 2
-    SYSREG_CASE afsr1_el2,      0xe289, 2
-
-    SYSREG_CASE sctlr_el3,      0xf080, 3
-    SYSREG_CASE scr_el3,        0xf088, 3
-    SYSREG_CASE cptr_el3,       0xf08a, 3
-    SYSREG_CASE vbar_el3,       0xf600, 3
-    SYSREG_CASE tpidr_el3,      0xf682, 3
-    SYSREG_CASE esr_el3,        0xf290, 3
-    SYSREG_CASE far_el3,        0xf300, 3
-    SYSREG_CASE afsr0_el3,      0xf288, 3
-    SYSREG_CASE afsr1_el3,      0xf289, 3
-
-    mov w0, #0
     ret
 
 .global a64_restore_gpr_eret
